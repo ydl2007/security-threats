@@ -3,6 +3,9 @@ on: push
 jobs:
   security:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@master
       - name: Run Snyk to check for vulnerabilities
@@ -13,10 +16,17 @@ jobs:
         with:
           command: test
           args: --sarif-file-output=snyk.sarif --all-projects
-      - name: Create Git ZIP archive
-        run: |
-          git archive --format=zip --output=release-${{ github.sha }}.zip HEAD
       - name: Upload result to GitHub Code Scanning
+        if: always()
         uses: github/codeql-action/upload-sarif@v2
         with:
           sarif_file: snyk.sarif
+      - name: Create Git ZIP archive
+        if: success()
+        run: git archive --format=zip --output=release-${{ github.sha }}.zip HEAD
+      - name: Upload ZIP artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-code-${{ github.sha }}
+          path: release-${{ github.sha }}.zip
